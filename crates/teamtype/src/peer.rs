@@ -166,6 +166,7 @@ impl ConnectionManager {
             iroh_dns_address_lookup_builder =
                 iroh_dns_address_lookup_builder.dns_resolver(iroh_dns_resolver);
         }
+        builder = builder.clear_address_lookup();
         builder = builder.address_lookup(iroh_dns_address_lookup_builder);
 
         let iroh_pkarr_lookup = match &config.iroh_pkarr_relay {
