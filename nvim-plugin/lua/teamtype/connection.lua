@@ -8,19 +8,19 @@ local M = {}
 -- A Connection represents an active JSON-RPC connection.
 local Connection = {}
 
-function Connection:is_connected()
+function Connection:is_connected ()
     return self.connection ~= nil
 end
 
-function Connection:send_notification(method, params)
+function Connection:send_notification (method, params)
     self.connection.notify(method, params)
 end
 
-function Connection:send_request(method, params, result_callback, err_callback)
-    err_callback = err_callback or function() end
-    result_callback = result_callback or function() end
+function Connection:send_request (method, params, result_callback, err_callback)
+    err_callback = err_callback or function () end
+    result_callback = result_callback or function () end
 
-    self.connection.request(method, params, function(err, result)
+    self.connection.request(method, params, function (err, result)
         if err then
             local error_msg = "[teamtype] Error for '" .. method .. "': " .. err.message
             if err.data and err.data ~= "" then
@@ -36,7 +36,7 @@ function Connection:send_request(method, params, result_callback, err_callback)
 end
 
 -- Connect to the daemon, and return a handle on the connection.
-function M.connect(cmd, directory, dispatchers)
+function M.connect (cmd, directory, dispatchers)
     local executable = cmd[1]
     if vim.fn.executable(executable) == 0 then
         vim.api.nvim_err_writeln(

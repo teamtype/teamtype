@@ -10,7 +10,7 @@ if logfile then
     M._log_file_handle = io.open(logfile, "a")
 end
 
-function M.debug(value)
+function M.debug (value)
     if not M._log_file_handle then
         return
     end

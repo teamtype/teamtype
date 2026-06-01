@@ -23,7 +23,7 @@ local configurations = {}
 -- buffers: list of attached buffers
 local clients = {}
 
-function M.config(name, cfg)
+function M.config (name, cfg)
     if cfg.cmd == nil then
         error("Configuration '" .. name .. "' should have a `cmd` to specify which collaboration tool to launch.")
     end
@@ -38,7 +38,7 @@ function M.config(name, cfg)
     configurations[name] = { cfg = cfg, enabled = false }
 end
 
-function M.enable(name, enable)
+function M.enable (name, enable)
     if enable == nil then
         enable = true
     end
@@ -46,7 +46,7 @@ function M.enable(name, enable)
     configurations[name].enabled = enable
 end
 
-function M.status()
+function M.status ()
     if #clients == 0 then
         return ""
     end
@@ -64,7 +64,7 @@ function M.status()
 end
 
 -- Take an operation from the daemon and apply it to the editor.
-local function process_operation_for_editor(client, method, parameters)
+local function process_operation_for_editor (client, method, parameters)
     if method == "edit" then
         local uri = parameters.uri
         -- TODO: Determine the proper filepath (relative to project dir).
@@ -92,7 +92,7 @@ end
 -- Disabling 'autoread' prevents Neovim from reloading the file when it changes externally,
 -- but only in the case where the buffer hasn't been modified in Neovim already.
 -- For the conflicting case, we prevent a popup dialog by setting the FileChangedShell autocommand below.
-local function ensure_autoread_is_off()
+local function ensure_autoread_is_off ()
     if vim.o.autoread then
         vim.bo.autoread = false
     end
@@ -100,11 +100,11 @@ end
 
 -- In teamtype-enabled buffers, "writing" is no longer a concept. We also want to avoid error messages
 -- when the file has changed on disk, so make all writing operations a no-op.
-local function disable_writing()
+local function disable_writing ()
     local buf = vim.api.nvim_get_current_buf()
     local autocmd_arg = {
         buffer = buf,
-        callback = function()
+        callback = function ()
             -- Trigger this autocommand so that plugins like autoformatters still work.
             vim.api.nvim_exec_autocmds("BufWritePre", {
                 buffer = buf,
@@ -116,7 +116,7 @@ local function disable_writing()
     vim.api.nvim_create_autocmd("FileAppendCmd", autocmd_arg)
 end
 
-local function track_edits(client, filename, uri, initial_lines)
+local function track_edits (client, filename, uri, initial_lines)
     client.files[filename] = {
         -- Number of operations the daemon has made.
         daemon_revision = 0,
@@ -126,14 +126,14 @@ local function track_edits(client, filename, uri, initial_lines)
 
     local bufnr = vim.uri_to_bufnr(uri)
 
-    changetracker.track_changes(bufnr, initial_lines, function(delta)
+    changetracker.track_changes(bufnr, initial_lines, function (delta)
         client.files[filename].editor_revision = client.files[filename].editor_revision + 1
 
         local params = { uri = uri, delta = delta, revision = client.files[filename].daemon_revision }
 
         client.connection:send_request("edit", params)
     end)
-    cursor.track_cursor(bufnr, function(ranges)
+    cursor.track_cursor(bufnr, function (ranges)
         local params = { uri = uri, ranges = ranges }
         -- Even though it's not "needed" we're sending requests in this case
         -- to ensure we're processing/seeing potential errors.
@@ -141,7 +141,7 @@ local function track_edits(client, filename, uri, initial_lines)
     end)
 end
 
-local function find_or_create_client(config_name, root_dir)
+local function find_or_create_client (config_name, root_dir)
     -- We re-use connections for configs with the same name and root_dir.
     for _, client in ipairs(clients) do
         if client.name == config_name and client.root_dir == root_dir then
@@ -160,15 +160,15 @@ local function find_or_create_client(config_name, root_dir)
 
     -- TODO: Encapsulate these dispatchers in the connection module better?
     local dispatchers = {
-        notification = function(m, p)
+        notification = function (m, p)
             process_operation_for_editor(client, m, p)
         end,
-        on_error = function(code, ...)
+        on_error = function (code, ...)
             print("Teamtype connection error: ", code, vim.inspect({ ... }))
         end,
-        on_exit = function(code, _)
+        on_exit = function (code, _)
             if code == 0 then
-                vim.schedule(function()
+                vim.schedule(function ()
                     vim.api.nvim_err_writeln(
                         "Connection to Teamtype daemon lost. Probably it crashed or was stopped. Please restart the daemon, then Neovim."
                     )
@@ -181,7 +181,7 @@ local function find_or_create_client(config_name, root_dir)
                 )
             end
 
-            vim.schedule(function()
+            vim.schedule(function ()
                 -- React to disconnect.
                 local to_remove = {}
                 for i, c in ipairs(clients) do
@@ -217,7 +217,7 @@ local function find_or_create_client(config_name, root_dir)
     return client
 end
 
-local function activate_config_for_buffer(config_name, buf_nr, root_dir)
+local function activate_config_for_buffer (config_name, buf_nr, root_dir)
     local client = find_or_create_client(config_name, root_dir)
 
     -- We will send an "open" call below, but only disable the autoread if it succeeds.
@@ -249,7 +249,7 @@ local function activate_config_for_buffer(config_name, buf_nr, root_dir)
         vim.cmd("silent write")
     end
 
-    client.connection:send_request("open", { uri = uri, content = content }, function()
+    client.connection:send_request("open", { uri = uri, content = content }, function ()
         debug("Tracking Edits")
         ensure_autoread_is_off()
         disable_writing()
@@ -257,7 +257,7 @@ local function activate_config_for_buffer(config_name, buf_nr, root_dir)
     end)
 end
 
-local function on_buffer_open()
+local function on_buffer_open ()
     local buf_nr = tonumber(vim.fn.expand("<abuf>"))
     local buf_name = vim.api.nvim_buf_get_name(buf_nr)
 
@@ -270,7 +270,7 @@ local function on_buffer_open()
     for name, server in pairs(configurations) do
         if server.enabled then
             if server.cfg.root_dir then
-                server.cfg.root_dir(buf_nr, function(root_dir)
+                server.cfg.root_dir(buf_nr, function (root_dir)
                     activate_config_for_buffer(name, buf_nr, root_dir)
                 end)
             elseif server.cfg.root_markers then
@@ -292,7 +292,7 @@ local function on_buffer_open()
     end
 end
 
-local function on_buffer_close()
+local function on_buffer_close ()
     local buf_nr = tonumber(vim.fn.expand("<abuf>"))
     local closed_file = vim.fn.expand("<afile>:p")
 
@@ -317,7 +317,7 @@ local function on_buffer_close()
     end
 end
 
-local function print_info()
+local function print_info ()
     if #clients == 0 then
         print("Not connected to any Teamtype daemon.")
         return
@@ -334,14 +334,14 @@ local function print_info()
     print(result)
 end
 
-local function activate_plugin()
+local function activate_plugin ()
     vim.api.nvim_create_autocmd({ "BufRead" }, { callback = on_buffer_open })
     vim.api.nvim_create_autocmd({ "BufNewFile" }, { callback = on_buffer_open })
     vim.api.nvim_create_autocmd("BufUnload", { callback = on_buffer_close })
 
     -- This autocommand prevents that, when a file changes on disk while Neovim has the file open,
     -- it should not attempt to reload it. Related to issue #176.
-    vim.api.nvim_create_autocmd("FileChangedShell", { callback = function() end })
+    vim.api.nvim_create_autocmd("FileChangedShell", { callback = function () end })
 
     vim.api.nvim_create_user_command("TeamtypeInfo", print_info, {})
     vim.api.nvim_create_user_command("TeamtypeJumpToCursor", cursor.jump_to_cursor, {})

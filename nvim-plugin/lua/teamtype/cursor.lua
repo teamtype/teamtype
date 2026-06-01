@@ -24,24 +24,24 @@ local offset_encoding = "utf-32"
 local cursor_timeout_ms = 300 * 1000
 local following_user_id = nil
 
-local function show_cursor_information(name, cursor)
+local function show_cursor_information (name, cursor)
     return (name or "Unknown user") .. " @ " .. vim.uri_to_fname(cursor.uri) .. ":" .. cursor.range.start.line + 1
 end
 
 -- https://www.reddit.com/r/neovim/comments/152bs5t/unable_to_render_comments_in_the_color_id_like/
 vim.api.nvim_create_autocmd("ColorScheme", {
     pattern = "*",
-    callback = function()
+    callback = function ()
         vim.api.nvim_set_hl(0, "TeamtypeUsername", { fg = "#808080", ctermfg = 12 })
     end,
 })
 vim.api.nvim_exec_autocmds("ColorScheme", {})
 
-local function is_forward(start_row, end_row, start_col, end_col)
+local function is_forward (start_row, end_row, start_col, end_col)
     return (start_row < end_row) or (start_row == end_row and start_col <= end_col)
 end
 
-local function jump_to_user_id(user_id)
+local function jump_to_user_id (user_id)
     local cursors = user_cursors[user_id].cursors
     local cursor = cursors[#cursors]
     if cursor == nil then
@@ -62,7 +62,7 @@ local function jump_to_user_id(user_id)
 end
 
 -- A new set of ranges means, we delete all existing ones for that user.
-function M.set_cursor(uri, user_id, name, ranges)
+function M.set_cursor (uri, user_id, name, ranges)
     -- Find correct buffer to apply edits to.
     local bufnr = vim.uri_to_bufnr(uri)
 
@@ -117,7 +117,7 @@ function M.set_cursor(uri, user_id, name, ranges)
             end
 
             -- Try setting the extmark, ignore errors (which can happen at end of lines/buffers).
-            pcall(function()
+            pcall(function ()
                 local extmark_id = vim.api.nvim_buf_set_extmark(bufnr, cursor_namespace, e.start_row, e.start_col, {
                     hl_mode = "combine",
                     hl_group = "TermCursor",
@@ -125,7 +125,7 @@ function M.set_cursor(uri, user_id, name, ranges)
                     end_row = e.end_row,
                     virt_text = virt_text,
                 })
-                vim.defer_fn(function()
+                vim.defer_fn(function ()
                     vim.api.nvim_buf_del_extmark(bufnr, cursor_namespace, extmark_id)
                     for _, user_cursor in ipairs(user_cursors[user_id].cursors) do
                         if user_cursor.extmark ~= nil and user_cursor.extmark.id == extmark_id then
@@ -152,7 +152,7 @@ end
 -- Computes LSP-style ranges for a single selection defined by the two "corners" of the selection, given as 0-indexed positions.
 -- anchor = { start_row, start_col }
 -- active = { end_row, end_col }
-local function compute_visual_ranges(anchor, active, bufnr)
+local function compute_visual_ranges (anchor, active, bufnr)
     local start_row, start_col = anchor[1], anchor[2]
     local end_row, end_col = active[1], active[2]
 
@@ -234,11 +234,11 @@ local function compute_visual_ranges(anchor, active, bufnr)
     return ranges
 end
 
-function M.track_cursor(bufnr, callback)
+function M.track_cursor (bufnr, callback)
     vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "ModeChanged" }, {
         buffer = bufnr,
-        callback = function(ev)
-            local function is_visual(mode)
+        callback = function (ev)
+            local function is_visual (mode)
                 return mode == "v" or mode == "V" or mode == ""
             end
 
@@ -340,7 +340,7 @@ function M.track_cursor(bufnr, callback)
 end
 
 local on_key_nsid = nil
-local function unfollow_cursor()
+local function unfollow_cursor ()
     if following_user_id ~= nil then
         print("Unfollowed cursor")
         following_user_id = nil
@@ -348,7 +348,7 @@ local function unfollow_cursor()
     end
 end
 
-local function pick_cursor_menu(callback)
+local function pick_cursor_menu (callback)
     local users = {}
     local descriptions = {}
     local max_width = 10
@@ -395,33 +395,33 @@ local function pick_cursor_menu(callback)
         local win = vim.api.nvim_open_win(buf, true, opts)
 
         vim.api.nvim_buf_set_keymap(buf, "n", "<CR>", "", {
-            callback = function()
+            callback = function ()
                 local line_number = vim.fn.line(".")
                 vim.api.nvim_win_close(win, true)
                 callback(users[line_number])
             end,
         })
         vim.api.nvim_buf_set_keymap(buf, "n", "<Esc>", "", {
-            callback = function()
+            callback = function ()
                 vim.api.nvim_win_close(win, true)
             end,
         })
         vim.api.nvim_create_autocmd("BufLeave", {
             buffer = buf,
-            callback = function()
+            callback = function ()
                 vim.api.nvim_win_close(win, true)
             end,
         })
     end
 end
 
-function M.follow_cursor()
-    local callback = function(user_id)
+function M.follow_cursor ()
+    local callback = function (user_id)
         print("Following cursor")
         jump_to_user_id(user_id)
         following_user_id = user_id
 
-        on_key_nsid = vim.on_key(function(_, typed)
+        on_key_nsid = vim.on_key(function (_, typed)
             -- {typed} may be empty if the first argument is produced by non-typed key(s) or by the same typed key(s) that produced a previous {key}
             -- on_key is triggered even when the followee moves/types, but {typed} is empty in this case
             if following_user_id ~= nil and typed ~= nil and typed ~= "" then
@@ -432,14 +432,14 @@ function M.follow_cursor()
     pick_cursor_menu(callback)
 end
 
-function M.jump_to_cursor()
-    local callback = function(user_id)
+function M.jump_to_cursor ()
+    local callback = function (user_id)
         jump_to_user_id(user_id)
     end
     pick_cursor_menu(callback)
 end
 
-function M.number_of_cursors()
+function M.number_of_cursors ()
     local count = 0
     for _, v in pairs(user_cursors) do
         if #v.cursors > 0 then
@@ -450,7 +450,7 @@ function M.number_of_cursors()
 end
 
 -- Returns a description of remote cursors that are known to us.
-function M.short_cursor_description()
+function M.short_cursor_description ()
     local users = {}
 
     -- Build a structure using the values as keys, so they are de-duplicated.
@@ -481,7 +481,7 @@ function M.short_cursor_description()
     return table.concat(user_list, ", ")
 end
 
-function M.list_cursors()
+function M.list_cursors ()
     local message = ""
 
     if next(user_cursors) == nil then
