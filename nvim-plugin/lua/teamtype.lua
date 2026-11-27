@@ -219,6 +219,15 @@ end
 
 local function activate_config_for_buffer(config_name, buf_nr, root_dir)
     local client = find_or_create_client(config_name, root_dir)
+
+    -- We will send an "open" call below, but only disable the autoread if it succeeds.
+    -- When the daemon writes to the file inbetween those events, it might happen that a "BufRead"
+    -- event triggers this method a second time. We return early in that case, to avoid two active
+    -- changetrackers.
+    if vim.tbl_contains(client.buffers, buf_nr) then
+        return
+    end
+
     table.insert(client.buffers, buf_nr)
 
     local filename = vim.api.nvim_buf_get_name(buf_nr)
