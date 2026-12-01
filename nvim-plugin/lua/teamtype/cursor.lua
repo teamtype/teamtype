@@ -20,8 +20,6 @@ local cursor_namespace = vim.api.nvim_create_namespace("Teamtype")
 local offset_encoding = "utf-32"
 local cursor_timeout_ms = 300 * 1000
 local following_user_id = nil
--- keeps track across ModeChanged events whether the last mode was visual
-local was_visual_selection = nil
 
 local function show_cursor_information(name, cursor)
     return (name or "Unknown user") .. " @ " .. vim.uri_to_fname(cursor.uri) .. ":" .. cursor.range.start.line + 1
@@ -156,18 +154,28 @@ function M.track_cursor(bufnr, callback)
     vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "ModeChanged" }, {
         buffer = bufnr,
         callback = function(ev)
+            local function is_visual(mode)
+                return mode == "v" or mode == "V" or mode == ""
+            end
+
+            if ev.event == "ModeChanged" then
+                -- We only care about this event when either leaving or entering visual mode, to send/clear the selection seen by peers.
+
+                local was_visual = is_visual(vim.v.event["old_mode"])
+                local now_visual = is_visual(vim.v.event["new_mode"])
+
+                local entering = not was_visual and now_visual
+                local leaving = was_visual and not now_visual
+
+                if not (entering or leaving) then
+                    return
+                end
+            end
+
             local ranges = {}
 
             -- TODO: Split this code into multiple functions.
-            local visualSelection = vim.fn.mode() == "v" or vim.fn.mode() == "V" or vim.fn.mode() == ""
-
-            -- We only care about "ModeChanged" if we were in visual mode to clear the range seen by the peer.
-            if ev.event == "ModeChanged" and not was_visual_selection then
-                return
-            end
-            was_visual_selection = visualSelection
-
-            if visualSelection then
+            if is_visual(vim.fn.mode()) then
                 -- This is the "active end" that the protocol talks about.
                 local end_row, end_col = unpack(vim.api.nvim_win_get_cursor(0))
                 -- Whereas this corresponds the the "anchor" in other range data structures.
