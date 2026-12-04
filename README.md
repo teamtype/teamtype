@@ -117,6 +117,7 @@ cargo binstall teamtype
 ### 2. Install an editor plugin
 
 - [Neovim](https://github.com/teamtype/teamtype-nvim)
+- [Emacs](https://github.com/teamtype/teamtype-emacs)
 - VS Code/Codium: Install the "Teamtype" extension from the marketplace
 
 ## 📖 Basic usage
@@ -162,10 +163,8 @@ Plugins:
 
 Work-in-progress plugins:
 
-- @sohalt's [Emacs plugin](https://github.com/sohalt/ethersync.el)
 - @hvergara's [Obsidian plugin](https://github.com/critica-tech-lab/pasta-obsidian)
 - @winniehell's [web editor](https://github.com/teamtype/teamtype-web)
-- [Emacs plugin](https://github.com/teamtype/teamtype/tree/emacs-plugin)
 - @thwischm's [Kakoune plugin](https://github.com/thwischm/kak-ethersync)
 
 Bridges:
