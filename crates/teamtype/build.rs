@@ -29,7 +29,8 @@ fn main() -> Result<()> {
         output_completions(version)?;
         output_manpages(version)?;
     }
-    #[cfg(all(windows, target_env = "msvc"))]
+    // This crate function does it's own platform and target gating, including getting the cross
+    // compilation to MSVC correct that is hard to get right ourselves prior to calling this.
     static_vcruntime::metabuild();
     Ok(())
 }
