@@ -12,10 +12,6 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 For complete end-user documentation see the [Teamtype Documentation][docs] site.
 
-> [!NOTE]
-> Until October 2025, this project was known as "Ethersync".
-> The motivation for the rename was explained in [this PR](https://github.com/teamtype/teamtype/pull/436).
-
 Teamtype enables real-time peer-to-peer collaborative editing of local files using your own text editor or other tools.
 For example, you can use it for pair programming sessions, brainstorming, or note-taking.
 It's the missing real-time complement to Git and other version control systems!
@@ -121,6 +117,7 @@ cargo binstall teamtype
 ### 2. Install an editor plugin
 
 - [Neovim](https://github.com/teamtype/teamtype-nvim)
+- [Emacs](https://github.com/teamtype/teamtype-emacs)
 - VS Code/Codium: Install the "Teamtype" extension from the marketplace
 
 ## 📖 Basic usage
@@ -154,6 +151,7 @@ You can open text files (using editors with a Teamtype plugin), and start collab
 
 - Learn more about Teamtype in [the documentation][docs].
 - Watch a [10-minute talk](https://fosdem.org/2025/schedule/event/fosdem-2025-4890-ethersync-real-time-collaboration-in-your-text-editor-/) given at FOSDEM 2025.
+  (This project was called "Ethersync" until October 2025.)
 - Watch a (German) [1-hour talk](https://media.ccc.de/v/2024-355-ethersync-echtzeit-kollaboration-in-deinem-texteditor-) given at MRMCD 2024.
 
 ## 🏘️ Community projects
@@ -162,13 +160,12 @@ Plugins:
 
 - @schrieveslaach is maintaining a [plugin for Jetbrains IDEs](https://github.com/teamtype/teamtype-jetbrains)
 - [TeXstudio](https://www.texstudio.org) has a [Teamtype integration](https://texstudio-org.github.io/editing.html#collaborative-editing-pair-programming)
+- H4nsen's [Kakoune plugin](https://codeberg.org/H4nsen/kakoune-teamtype)
 
 Work-in-progress plugins:
 
-- @sohalt's [Emacs plugin](https://github.com/sohalt/ethersync.el)
 - @hvergara's [Obsidian plugin](https://github.com/critica-tech-lab/pasta-obsidian)
 - @winniehell's [web editor](https://github.com/teamtype/teamtype-web)
-- [Emacs plugin](https://github.com/teamtype/teamtype/tree/emacs-plugin)
 - @thwischm's [Kakoune plugin](https://github.com/thwischm/kak-ethersync)
 
 Bridges:
