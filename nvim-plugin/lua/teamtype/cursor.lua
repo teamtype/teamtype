@@ -378,7 +378,7 @@ function M.short_cursor_description()
                 users[data.name] = {}
             end
             for _, c in ipairs(data.cursors) do
-                users[data.name][vim.fs.basename(c.uri)] = true
+                users[data.name][vim.fs.basename(vim.uri_to_fname(c.uri))] = true
             end
         end
     end
