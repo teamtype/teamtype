@@ -160,6 +160,7 @@ Plugins:
 
 - @schrieveslaach is maintaining a [plugin for Jetbrains IDEs](https://github.com/teamtype/teamtype-jetbrains)
 - [TeXstudio](https://www.texstudio.org) has a [Teamtype integration](https://texstudio-org.github.io/editing.html#collaborative-editing-pair-programming)
+- H4nsen's [Kakoune plugin](https://codeberg.org/H4nsen/kakoune-teamtype)
 
 Work-in-progress plugins:
 
