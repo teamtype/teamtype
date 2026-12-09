@@ -166,6 +166,21 @@ fuzz:
 [parallel]
 perfect: check lint test fuzz
 
+[group('oneshot')]
+extricate-plugins: extricate-nvim extricate-vscode
+
+[group('oneshot')]
+extricate-nvim:
+    cd ..
+    rm -rf teamtype-bludgeon
+    git clone --no-local teamtype teamtype-bludgeon
+    cd teamtype-bludgeon
+    git filter-repo --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin
+
+[group('oneshot')]
+extricate-vscode:
+    {{ git }} subtree split -P vscode-plugin -b teamtype-vscode
+
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
 # e.g. with an alias such as:
