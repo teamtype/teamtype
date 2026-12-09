@@ -7,6 +7,7 @@ cargo-deny := require('cargo-deny')
 eslint := require('eslint')
 git := require('git')
 git-cliff := require('git-cliff')
+git-filter-repo := require('git-filter-repo')
 gh := require('gh')
 jq := require('jq')
 just := just_executable()
@@ -165,6 +166,25 @@ fuzz:
 # Verify all the things: check, lint, test, and fuzz.
 [parallel]
 perfect: check lint test fuzz
+
+[group('oneshot')]
+extricate-plugins: extricate-nvim extricate-vscode
+
+[group('oneshot')]
+extricate-nvim:
+    cd ..
+    rm -rf teamtype-nvim-extracted
+    {{ git }} clone --no-local teamtype teamtype-nvim-extracted
+    cd teamtype-nvim-extracted
+    {{ git-filter-repo }} --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin
+
+[group('oneshot')]
+extricate-vscode:
+    cd ..
+    rm -rf teamtype-vscode
+    {{ git }} clone --no-local teamtype teamtype-vscode
+    cd teamtype-vscode
+    {{ git-filter-repo }} --subdirectory-filter vscode-plugin
 
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
