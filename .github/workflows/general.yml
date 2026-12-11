@@ -37,6 +37,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+      # TODO: remove if/when action-setup-vim or the GH Windows runner address
+      # https://github.com/rhysd/action-setup-vim/pull/84
+      - if: ${{ matrix.os == 'windows-latest' }}
+        name: Install unzip (required by action-setup-vim)
+        run: choco install unzip -y
       - name: Install Neovim
         uses: rhysd/action-setup-vim@v1
         with:
