@@ -170,21 +170,23 @@ local function compute_visual_ranges(anchor, active, bufnr)
 
     local ranges = {}
 
-    if vim.fn.mode() == "v" then
-        -- TODO: This is not in "screen columns", but in "bytes"!
-        if not is_forward(start_row, end_row, start_col, end_col) then
-            -- If the selection is backwards, we need to extend it on both ends for some reason.
-            end_col = end_col - 1
-            start_col = start_col + 1
-        end
-    elseif vim.fn.mode() == "V" then
+    if not is_forward(start_row, end_row, start_col, end_col) then
+        -- TODO: Neovim will add 1 to end_col in make_given_range_params (because it's
+        -- thought of as "exclusive").
+        -- If our selection is backwards, and the "active end" is in the first column,
+        -- we used to pass an end_col of "-1" here. This doesn't work in Neovim 0.13.
+        -- So we just reverse the selection here, so that it always is "forwards".
+        start_col, start_row, end_col, end_row = end_col, end_row, start_col, start_row
+    end
+
+    if vim.fn.mode() == "V" then
         -- If we're in linewise visual mode, expand the range to include the entire line(s).
-        if is_forward(start_row, end_row, start_col, end_col) then
-            start_col = 0
-            end_col = vim.fn.strlen(vim.fn.getline(end_row)) - 1
-        else
-            start_col = vim.fn.strlen(vim.fn.getline(start_row))
-            end_col = -1
+        start_col = 0
+        end_col = vim.fn.strlen(vim.fn.getline(end_row)) - 1
+
+        -- On empty lines, prevent an end_col of -1.
+        if end_col < 0 then
+            end_col = 0
         end
     end
 
@@ -204,6 +206,7 @@ local function compute_visual_ranges(anchor, active, bufnr)
         -- these display cells to make sure that we send out the same ranges.
 
         -- TODO: There are still some inconsistencies; when the cursor is inside a multi-column character, other lines might be too short.
+        -- TODO: The row values that we get are in bytes. Does the code below expect "screen columns"?
 
         -- At this point, start_col and end_col are zero-indexed, in bytes, and related to the position in front of the cursor.
 
