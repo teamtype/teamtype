@@ -269,6 +269,24 @@ function M.track_cursor(bufnr, callback)
                 ranges = { range }
             end
 
+            -- Add positions of multicursors.
+            -- TODO: Add visual selections of multicursors.
+            local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
+            if multicursor_ns then
+                local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+
+                for _, extmark in ipairs(extmarks) do
+                    -- The row returned by nvim_buf_get_extmarks is 0-indexed, but we want it to be 1-indexed/"mark indexed" for the make_given_range_params call.
+                    local row = extmark[2] + 1
+                    local col = extmark[3]
+
+                    local extmark_range =
+                        vim.lsp.util.make_given_range_params({ row, col }, { row, col }, bufnr, offset_encoding).range
+
+                    table.insert(ranges, extmark_range)
+                end
+            end
+
             callback(ranges)
         end,
     })
