@@ -281,26 +281,66 @@ function M.track_cursor(bufnr, callback)
                 start_col = start_col - 1
 
                 ranges = compute_visual_ranges({ start_row, start_col }, { end_row, end_col }, bufnr)
+
+                -- Add selections of multicursors.
+                -- These hold the "active ends" of the selections.
+                local multicursor_active_ns = vim.api.nvim_get_namespaces()["nvim.multicursor.cursor"]
+                if multicursor_active_ns then
+                    local extmarks_active = vim.api.nvim_buf_get_extmarks(0, multicursor_active_ns, 0, -1, {})
+
+                    local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
+                    local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+
+                    for i = 1, #extmarks do
+                        local multicursor_start_row = extmarks[i][2] + 1
+                        local multicursor_start_col = extmarks[i][3]
+
+                        local multicursor_end_row
+                        local multicursor_end_col
+
+                        -- When entering a visual selection without moving, the "active" extmarks
+                        -- don't seem to be set. In this case, fall back to the regular cursor position.
+                        if #extmarks_active == 0 then
+                            multicursor_end_row = extmarks[i][2] + 1
+                            multicursor_end_col = extmarks[i][3]
+                        else
+                            multicursor_end_row = extmarks_active[i][2] + 1
+                            multicursor_end_col = extmarks_active[i][3]
+                        end
+
+                        local new_ranges = compute_visual_ranges(
+                            { multicursor_start_row, multicursor_start_col },
+                            { multicursor_end_row, multicursor_end_col },
+                            bufnr
+                        )
+                        for _, new_range in ipairs(new_ranges) do
+                            table.insert(ranges, new_range)
+                        end
+                    end
+                end
             else
                 local range = vim.lsp.util.make_range_params(0, offset_encoding).range
                 ranges = { range }
-            end
 
-            -- Add positions of multicursors.
-            -- TODO: Add visual selections of multicursors.
-            local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
-            if multicursor_ns then
-                local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+                -- Add positions of multicursors.
+                local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
+                if multicursor_ns then
+                    local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
 
-                for _, extmark in ipairs(extmarks) do
-                    -- The row returned by nvim_buf_get_extmarks is 0-indexed, but we want it to be 1-indexed/"mark indexed" for the make_given_range_params call.
-                    local row = extmark[2] + 1
-                    local col = extmark[3]
+                    for _, extmark in ipairs(extmarks) do
+                        -- The row returned by nvim_buf_get_extmarks is 0-indexed, but we want it to be 1-indexed/"mark indexed" for the make_given_range_params call.
+                        local row = extmark[2] + 1
+                        local col = extmark[3]
 
-                    local extmark_range =
-                        vim.lsp.util.make_given_range_params({ row, col }, { row, col }, bufnr, offset_encoding).range
+                        local extmark_range = vim.lsp.util.make_given_range_params(
+                            { row, col },
+                            { row, col },
+                            bufnr,
+                            offset_encoding
+                        ).range
 
-                    table.insert(ranges, extmark_range)
+                        table.insert(ranges, extmark_range)
+                    end
                 end
             end
 
