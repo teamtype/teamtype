@@ -1,5 +1,6 @@
 -- SPDX-FileCopyrightText: 2025 blinry <mail@blinry.org>
 -- SPDX-FileCopyrightText: 2025 zormit <nt4u@kpvn.de>
+-- SPDX-FileCopyrightText: 2026 Caleb Maclennan <caleb@alerque.com>
 --
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -26,6 +27,25 @@ function M.find_directory(filename, marker)
         -- In Neovim 0.10, this function is available.
         return vim.fs.root(filename, marker)
     end
+end
+
+-- Convert LSP style ranges to Neovim style ranges
+function M.compute_edit_range(bufnr, range, offset_encoding)
+    local start_row, start_col, end_row, end_col
+    -- _get_line_byte_from_position was removed in 0.13, while vim.range was added in 0.12.
+    if vim.version().api_level < 14 then
+        start_row = range.start.line
+        start_col = vim.lsp.util._get_line_byte_from_position(bufnr, range.start, offset_encoding)
+        end_row = range["end"].line
+        end_col = vim.lsp.util._get_line_byte_from_position(bufnr, range["end"], offset_encoding)
+    else
+        local vim_range = vim.range.lsp(bufnr, range, offset_encoding)
+        start_row = vim_range.start_row
+        start_col = vim_range.start_col
+        end_row = vim_range.end_row
+        end_col = vim_range.end_col
+    end
+    return start_row, start_col, end_row, end_col
 end
 
 return M
