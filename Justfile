@@ -176,7 +176,12 @@ extricate-nvim:
     rm -rf teamtype-nvim-extracted
     {{ git }} clone --no-local teamtype teamtype-nvim-extracted
     cd teamtype-nvim-extracted
-    {{ git-filter-repo }} --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin
+    {{ git-filter-repo }} --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin --message-callback '
+    import re
+    message = re.sub(b"^n?vim:\\s*", b"", message)
+    message = re.sub(b"\\(n?vim.*\\)!:?\\s*", b"!: ", message)
+    return re.sub(b"\\(n?vim.*\\):?\\s*", b": ", message)
+    '
 
 [group('oneshot')]
 extricate-vscode:
@@ -184,7 +189,11 @@ extricate-vscode:
     rm -rf teamtype-vscode
     {{ git }} clone --no-local teamtype teamtype-vscode
     cd teamtype-vscode
-    {{ git-filter-repo }} --subdirectory-filter vscode-plugin
+    {{ git-filter-repo }} --subdirectory-filter vscode-plugin --message-callback '
+    import re
+    message = re.sub(b"^vscode:\\s*", b"", message)
+    return re.sub(b"\\(vscode.*\\):?\\s*", b": ", message)
+    '
 
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
