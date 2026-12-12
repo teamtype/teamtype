@@ -197,6 +197,13 @@ extricate-vscode:
     return re.sub(b"\\(vscode.*\\):?\\s*", b": ", message)
     '
 
+[group('oneshot')]
+extricate-plugin-issues:
+    {{ gh }} issue list --state all --label nvim --json number --jq '.[].number' |
+        xargs -i{} echo {{ gh }} issue transfer {} teamtype/teamtype-nvim
+    {{ gh }} issue list --state all --label vscode --json number --jq '.[].number' |
+        xargs -i{} echo {{ gh }} issue transfer {} teamtype/teamtype-vscode
+
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
 # e.g. with an alias such as:
