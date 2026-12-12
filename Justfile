@@ -176,13 +176,25 @@ extricate-nvim:
     rm -rf teamtype-nvim-extracted
     {{ git }} clone --no-local teamtype teamtype-nvim-extracted
     cd teamtype-nvim-extracted
-    {{ git-filter-repo }} --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin --message-callback '
+    {{ git-filter-repo }} --path-glob '*/nvim-plugin.yml' --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin --message-callback '
     import re
     message = re.sub(b"^n?vim:\\s*", b"", message)
     message = re.sub(b"\\(n?vim.*\\)!:?\\s*", b"!: ", message)
     return re.sub(b"\\(n?vim.*\\):?\\s*", b": ", message)
     ' --blob-callback '
-    blob.data.replace(b"teamtype/nvim-plugin", b"teamtype-nvim")
+    blob.data = blob.data.replace(b"teamtype/nvim-plugin", b"teamtype-nvim")
+    ' --blob-callback '
+    if b"jobs:" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        to_drop = set()
+        for i, line in enumerate(lines):
+            if re.search(rb" - '"'"'.*/", line):
+                to_drop.add(i)
+                if i > 0:
+                    to_drop.add(i - 1)
+            elif re.search(rb"nvim-plugin", line):
+                to_drop.add(i)
+        blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
     '
 
 [group('oneshot')]
@@ -219,6 +231,8 @@ extricate-cleanup:
     sed -i -e '/oneshot/,/^$/d' Justfile
     sed -i -e '/git-filter-repo/d' Justfile
     rm .github/workflows/vscode-plugin.yml
+    rm .github/workflows/nvim-plugin.yml
+    rm .github/workflows/deploy-nvim-plugin.yml
 
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
