@@ -181,6 +181,8 @@ extricate-nvim:
     message = re.sub(b"^n?vim:\\s*", b"", message)
     message = re.sub(b"\\(n?vim.*\\)!:?\\s*", b"!: ", message)
     return re.sub(b"\\(n?vim.*\\):?\\s*", b": ", message)
+    ' --blob-callback '
+    blob.data.replace(b"teamtype/nvim-plugin", b"teamtype-nvim")
     '
 
 [group('oneshot')]
