@@ -191,10 +191,20 @@ extricate-vscode:
     rm -rf teamtype-vscode
     {{ git }} clone --no-local teamtype teamtype-vscode
     cd teamtype-vscode
-    {{ git-filter-repo }} --subdirectory-filter vscode-plugin --message-callback '
+    {{ git-filter-repo }} --path-glob '*/vscode-plugin.yml' --subdirectory-filter vscode-plugin --message-callback '
     import re
     message = re.sub(b"^vscode:\\s*", b"", message)
     return re.sub(b"\\(vscode.*\\):?\\s*", b": ", message)
+    ' --blob-callback '
+    if b"jobs:" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        to_drop = set()
+        for i, line in enumerate(lines):
+            if re.search(rb"vscode-plugin", line):
+                to_drop.add(i)
+                if i > 0:
+                    to_drop.add(i - 1)
+        blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
     '
 
 [group('oneshot')]
@@ -208,6 +218,7 @@ extricate-plugin-issues:
 extricate-cleanup:
     sed -i -e '/oneshot/,/^$/d' Justfile
     sed -i -e '/git-filter-repo/d' Justfile
+    rm .github/workflows/vscode-plugin.yml
 
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
