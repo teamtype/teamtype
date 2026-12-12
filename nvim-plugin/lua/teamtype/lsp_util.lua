@@ -1,6 +1,9 @@
 -- SPDX-FileCopyrightText: 2019 Neovim contributors
+-- SPDX-FileCopyrightText: 2026 Caleb Maclennan <caleb@alerque.com>
 --
 -- SPDX-License-Identifier: Apache-2.0
+
+local helpers = require("teamtype.helpers")
 
 local M = {}
 
@@ -100,19 +103,8 @@ function M.apply_text_edits(text_edits, bufnr, offset_encoding)
             text = vim.split(text_edit.newText, "\n", { plain = true }),
         }
 
-        -- _get_line_byte_from_position was removed in 0.13, while vim.range was added in 0.12.
-        if vim.version().api_level < 14 then
-            e.start_row = text_edit.range.start.line
-            e.start_col = vim.lsp.util._get_line_byte_from_position(bufnr, text_edit.range.start, offset_encoding)
-            e.end_row = text_edit.range["end"].line
-            e.end_col = vim.lsp.util._get_line_byte_from_position(bufnr, text_edit.range["end"], offset_encoding)
-        else
-            local vim_range = vim.range.lsp(bufnr, text_edit.range, offset_encoding)
-            e.start_row = vim_range.start_row
-            e.start_col = vim_range.start_col
-            e.end_row = vim_range.end_row
-            e.end_col = vim_range.end_col
-        end
+        e.start_row, e.start_col, e.end_row, e.endcol =
+            helpers.compute_edit_range(bufnr, text_edit.range, offset_encoding)
 
         local max = vim.api.nvim_buf_line_count(bufnr)
         -- If the whole edit is after the lines in the buffer we can simply add the new text to the end
