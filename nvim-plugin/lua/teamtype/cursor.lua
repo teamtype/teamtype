@@ -1,8 +1,11 @@
 -- SPDX-FileCopyrightText: 2024 blinry <mail@blinry.org>
 -- SPDX-FileCopyrightText: 2024 zormit <nt4u@kpvn.de>
 -- SPDX-FileCopyrightText: 2025 mbitard <code@bitard.fr>
+-- SPDX-FileCopyrightText: 2026 Caleb Maclennan <caleb@alerque.com>
 --
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+
+local helpers = require("teamtype.helpers")
 
 local M = {}
 
@@ -81,11 +84,7 @@ function M.set_cursor(uri, user_id, name, ranges)
         end
     else
         for i, range in ipairs(ranges) do
-            -- Convert from LSP style ranges to Neovim style ranges.
-            local start_row = range.start.line
-            local start_col = vim.lsp.util._get_line_byte_from_position(bufnr, range.start, offset_encoding)
-            local end_row = range["end"].line
-            local end_col = vim.lsp.util._get_line_byte_from_position(bufnr, range["end"], offset_encoding)
+            local start_row, start_col, end_row, end_col = helpers.compute_edit_range(bufnr, range, offset_encoding)
 
             -- If the range is backwards, swap the start and end positions.
             if not is_forward(start_row, end_row, start_col, end_col) then
@@ -150,6 +149,91 @@ function M.set_cursor(uri, user_id, name, ranges)
     end
 end
 
+-- Computes LSP-style ranges for a single selection defined by the two "corners" of the selection, given as 0-indexed positions.
+-- anchor = { start_row, start_col }
+-- active = { end_row, end_col }
+local function compute_visual_ranges(anchor, active, bufnr)
+    local start_row, start_col = anchor[1], anchor[2]
+    local end_row, end_col = active[1], active[2]
+
+    local ranges = {}
+
+    if not is_forward(start_row, end_row, start_col, end_col) then
+        -- TODO: Neovim will add 1 to end_col in make_given_range_params (because it's
+        -- thought of as "exclusive").
+        -- If our selection is backwards, and the "active end" is in the first column,
+        -- we used to pass an end_col of "-1" here. This doesn't work in Neovim 0.13.
+        -- So we just reverse the selection here, so that it always is "forwards".
+        start_col, start_row, end_col, end_row = end_col, end_row, start_col, start_row
+    end
+
+    if vim.fn.mode() == "V" then
+        -- If we're in linewise visual mode, expand the range to include the entire line(s).
+        start_col = 0
+        end_col = vim.fn.strlen(vim.fn.getline(end_row)) - 1
+
+        -- On empty lines, prevent an end_col of -1.
+        if end_col < 0 then
+            end_col = 0
+        end
+    end
+
+    if vim.fn.mode() == "v" or vim.fn.mode() == "V" then
+        local range = vim.lsp.util.make_given_range_params(
+            { start_row, start_col },
+            { end_row, end_col },
+            bufnr,
+            offset_encoding
+        ).range
+        ranges = { range }
+    elseif vim.fn.mode() == "" then
+        -- We are in blockwise visual mode. Calculate the individual pieces.
+
+        -- This calculation is a bit more involved, because Neovim forms a blockwise range visually, going by the
+        -- "display cells", so that the range is always rectangular. We need to perform our own calculations with
+        -- these display cells to make sure that we send out the same ranges.
+
+        -- TODO: There are still some inconsistencies; when the cursor is inside a multi-column character, other lines might be too short.
+        -- TODO: The row values that we get are in bytes. Does the code below expect "screen columns"?
+
+        -- At this point, start_col and end_col are zero-indexed, in bytes, and related to the position in front of the cursor.
+
+        local start_line = vim.fn.getline(start_row)
+        local end_line = vim.fn.getline(end_row)
+
+        local string_to_start = string.sub(start_line, 0, start_col)
+        local string_to_end = string.sub(end_line, 0, end_col)
+
+        -- These are the widths of the strings in "display cells".
+        local cells_to_start = vim.fn.strdisplaywidth(string_to_start)
+        local cells_to_end = vim.fn.strdisplaywidth(string_to_end)
+
+        local smaller_cell = math.min(cells_to_start, cells_to_end)
+        local larger_cell = math.max(cells_to_start, cells_to_end)
+
+        local smaller_row = math.min(start_row, end_row)
+        local larger_row = math.max(start_row, end_row)
+
+        for row = smaller_row, larger_row do
+            local bytes_start = vim.fn.virtcol2col(bufnr, row, smaller_cell + 1) - 1
+            local bytes_end = vim.fn.virtcol2col(bufnr, row, larger_cell + 1) - 1
+
+            if bytes_start ~= -1 then
+                -- The line is not empty, add a range.
+                local range = vim.lsp.util.make_given_range_params(
+                    { row, bytes_start },
+                    { row, bytes_end },
+                    bufnr,
+                    offset_encoding
+                ).range
+                table.insert(ranges, range)
+            end
+        end
+    end
+
+    return ranges
+end
+
 function M.track_cursor(bufnr, callback)
     vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "ModeChanged" }, {
         buffer = bufnr,
@@ -172,7 +256,7 @@ function M.track_cursor(bufnr, callback)
                 end
             end
 
-            local ranges = {}
+            local ranges
 
             -- TODO: Split this code into multiple functions.
             if is_visual(vim.fn.mode()) then
@@ -184,78 +268,68 @@ function M.track_cursor(bufnr, callback)
                 -- When using getpos(), the column is 1-indexed, but we want it to be 0-indexed.
                 start_col = start_col - 1
 
-                if vim.fn.mode() == "v" then
-                    -- TODO: This is not in "screen columns", but in "bytes"!
-                    if not is_forward(start_row, end_row, start_col, end_col) then
-                        -- If the selection is backwards, we need to extend it on both ends for some reason.
-                        end_col = end_col - 1
-                        start_col = start_col + 1
-                    end
-                elseif vim.fn.mode() == "V" then
-                    -- If we're in linewise visual mode, expand the range to include the entire line(s).
-                    if is_forward(start_row, end_row, start_col, end_col) then
-                        start_col = 0
-                        end_col = vim.fn.strlen(vim.fn.getline(end_row)) - 1
-                    else
-                        start_col = vim.fn.strlen(vim.fn.getline(start_row))
-                        end_col = -1
-                    end
-                end
+                ranges = compute_visual_ranges({ start_row, start_col }, { end_row, end_col }, bufnr)
 
-                if vim.fn.mode() == "v" or vim.fn.mode() == "V" then
-                    local range = vim.lsp.util.make_given_range_params(
-                        { start_row, start_col },
-                        { end_row, end_col },
-                        bufnr,
-                        offset_encoding
-                    ).range
-                    ranges = { range }
-                elseif vim.fn.mode() == "" then
-                    -- We are in blockwise visual mode. Calculate the individual pieces.
+                -- Add selections of multicursors.
+                -- These hold the "active ends" of the selections.
+                local multicursor_active_ns = vim.api.nvim_get_namespaces()["nvim.multicursor.cursor"]
+                if multicursor_active_ns then
+                    local extmarks_active = vim.api.nvim_buf_get_extmarks(0, multicursor_active_ns, 0, -1, {})
 
-                    -- This calculation is a bit more involved, because Neovim forms a blockwise range visually, going by the
-                    -- "display cells", so that the range is always rectangular. We need to perform our own calculations with
-                    -- these display cells to make sure that we send out the same ranges.
+                    local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
+                    local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
 
-                    -- TODO: There are still some inconsistencies; when the cursor is inside a multi-column character, other lines might be too short.
+                    for i = 1, #extmarks do
+                        local multicursor_start_row = extmarks[i][2] + 1
+                        local multicursor_start_col = extmarks[i][3]
 
-                    -- At this point, start_col and end_col are zero-indexed, in bytes, and related to the position in front of the cursor.
+                        local multicursor_end_row
+                        local multicursor_end_col
 
-                    local start_line = vim.fn.getline(start_row)
-                    local end_line = vim.fn.getline(end_row)
+                        -- When entering a visual selection without moving, the "active" extmarks
+                        -- don't seem to be set. In this case, fall back to the regular cursor position.
+                        if #extmarks_active == 0 then
+                            multicursor_end_row = extmarks[i][2] + 1
+                            multicursor_end_col = extmarks[i][3]
+                        else
+                            multicursor_end_row = extmarks_active[i][2] + 1
+                            multicursor_end_col = extmarks_active[i][3]
+                        end
 
-                    local string_to_start = string.sub(start_line, 0, start_col)
-                    local string_to_end = string.sub(end_line, 0, end_col)
-
-                    -- These are the widths of the strings in "display cells".
-                    local cells_to_start = vim.fn.strdisplaywidth(string_to_start)
-                    local cells_to_end = vim.fn.strdisplaywidth(string_to_end)
-
-                    local smaller_cell = math.min(cells_to_start, cells_to_end)
-                    local larger_cell = math.max(cells_to_start, cells_to_end)
-
-                    local smaller_row = math.min(start_row, end_row)
-                    local larger_row = math.max(start_row, end_row)
-
-                    for row = smaller_row, larger_row do
-                        local bytes_start = vim.fn.virtcol2col(bufnr, row, smaller_cell + 1) - 1
-                        local bytes_end = vim.fn.virtcol2col(bufnr, row, larger_cell + 1) - 1
-
-                        if bytes_start ~= -1 then
-                            -- The line is not empty, add a range.
-                            local range = vim.lsp.util.make_given_range_params(
-                                { row, bytes_start },
-                                { row, bytes_end },
-                                bufnr,
-                                offset_encoding
-                            ).range
-                            table.insert(ranges, range)
+                        local new_ranges = compute_visual_ranges(
+                            { multicursor_start_row, multicursor_start_col },
+                            { multicursor_end_row, multicursor_end_col },
+                            bufnr
+                        )
+                        for _, new_range in ipairs(new_ranges) do
+                            table.insert(ranges, new_range)
                         end
                     end
                 end
             else
                 local range = vim.lsp.util.make_range_params(0, offset_encoding).range
                 ranges = { range }
+
+                -- Add positions of multicursors.
+                local multicursor_ns = vim.api.nvim_get_namespaces()["nvim.multicursor"]
+                if multicursor_ns then
+                    local extmarks = vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+
+                    for _, extmark in ipairs(extmarks) do
+                        -- The row returned by nvim_buf_get_extmarks is 0-indexed, but we want it to be 1-indexed/"mark indexed" for the make_given_range_params call.
+                        local row = extmark[2] + 1
+                        local col = extmark[3]
+
+                        local extmark_range = vim.lsp.util.make_given_range_params(
+                            { row, col },
+                            { row, col },
+                            bufnr,
+                            offset_encoding
+                        ).range
+
+                        table.insert(ranges, extmark_range)
+                    end
+                end
             end
 
             callback(ranges)
