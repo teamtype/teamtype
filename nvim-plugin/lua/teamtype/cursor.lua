@@ -1,8 +1,11 @@
 -- SPDX-FileCopyrightText: 2024 blinry <mail@blinry.org>
 -- SPDX-FileCopyrightText: 2024 zormit <nt4u@kpvn.de>
 -- SPDX-FileCopyrightText: 2025 mbitard <code@bitard.fr>
+-- SPDX-FileCopyrightText: 2026 Caleb Maclennan <caleb@alerque.com>
 --
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+
+local helpers = require("teamtype.helpers")
 
 local M = {}
 
@@ -81,22 +84,7 @@ function M.set_cursor(uri, user_id, name, ranges)
         end
     else
         for i, range in ipairs(ranges) do
-            -- Convert from LSP style ranges to Neovim style ranges.
-            local start_row, start_col, end_row, end_col
-
-            -- _get_line_byte_from_position was removed in 0.13, while vim.range was added in 0.12.
-            if vim.version().api_level < 14 then
-                start_row = range.start.line
-                start_col = vim.lsp.util._get_line_byte_from_position(bufnr, range.start, offset_encoding)
-                end_row = range["end"].line
-                end_col = vim.lsp.util._get_line_byte_from_position(bufnr, range["end"], offset_encoding)
-            else
-                local vim_range = vim.range.lsp(bufnr, range, offset_encoding)
-                start_row = vim_range.start_row
-                start_col = vim_range.start_col
-                end_row = vim_range.end_row
-                end_col = vim_range.end_col
-            end
+            local start_row, start_col, end_row, end_col = helpers.compute_edit_range(bufnr, range, offset_encoding)
 
             -- If the range is backwards, swap the start and end positions.
             if not is_forward(start_row, end_row, start_col, end_col) then
