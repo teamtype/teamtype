@@ -204,6 +204,11 @@ extricate-plugin-issues:
     {{ gh }} issue list --state all --label vscode --json number --jq '.[].number' |
         xargs -i{} echo {{ gh }} issue transfer {} teamtype/teamtype-vscode
 
+[group('oneshot')]
+extricate-cleanup:
+    sed -i -e '/oneshot/,/^$/d' Justfile
+    sed -i -e '/git-filter-repo/d' Justfile
+
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
 # e.g. with an alias such as:
