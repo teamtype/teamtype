@@ -176,14 +176,21 @@ extricate-nvim:
     rm -rf teamtype-nvim-extracted
     {{ git }} clone --no-local teamtype teamtype-nvim-extracted
     cd teamtype-nvim-extracted
-    {{ git-filter-repo }} --path-glob '*/nvim-plugin.yml' --path-glob '*.lua' --path .stylua.toml --subdirectory-filter nvim-plugin --subdirectory-filter vim-plugin --message-callback '
-    import re
+    {{ git-filter-repo }} \
+        --path-glob '*/nvim-plugin.yml' \
+        --path-glob '*.lua' \
+        --path .stylua.toml \
+        --path REUSE.toml \
+        --path LICENSE.md \
+        --path-regex "LICENSES/(AGPL|CC|Apache).*" \
+        --subdirectory-filter nvim-plugin \
+        --subdirectory-filter vim-plugin \
+        --message-callback '
     message = re.sub(b"^n?vim:\\s*", b"", message)
     message = re.sub(b"\\(n?vim.*\\)!:?\\s*", b"!: ", message)
     return re.sub(b"\\(n?vim.*\\):?\\s*", b": ", message)
     ' --blob-callback '
     blob.data = blob.data.replace(b"teamtype/nvim-plugin", b"teamtype-nvim")
-    ' --blob-callback '
     if b"jobs:" in blob.data:
         lines = blob.data.splitlines(keepends=True)
         to_drop = set()
@@ -195,6 +202,8 @@ extricate-nvim:
             elif re.search(rb"nvim-plugin", line):
                 to_drop.add(i)
         blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
+    elif b"[[annotations]]" in blob.data:
+        blob.data = b"version = 1"
     '
 
 [group('oneshot')]
@@ -203,8 +212,12 @@ extricate-vscode:
     rm -rf teamtype-vscode
     {{ git }} clone --no-local teamtype teamtype-vscode
     cd teamtype-vscode
-    {{ git-filter-repo }} --path-glob '*/vscode-plugin.yml' --subdirectory-filter vscode-plugin --message-callback '
-    import re
+    {{ git-filter-repo }} \
+        --path-glob '*/vscode-plugin.yml' \
+        --path REUSE.toml \
+        --path-regex "LICENSES/(AGPL|CC|OFL).*" \
+        --subdirectory-filter vscode-plugin \
+        --message-callback '
     message = re.sub(b"^vscode:\\s*", b"", message)
     return re.sub(b"\\(vscode.*\\):?\\s*", b": ", message)
     ' --blob-callback '
@@ -217,6 +230,12 @@ extricate-vscode:
                 if i > 0:
                     to_drop.add(i - 1)
         blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
+    elif b"[[annotations]]" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        for i, line in enumerate(lines):
+            if re.search(rb"^path", line):
+                lines[i] = re.sub(b"\\[.*\\]", b"[\"package-lock.json\"]", line)
+        blob.data = b"".join(lines)
     '
 
 [group('oneshot')]
