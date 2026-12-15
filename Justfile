@@ -177,10 +177,11 @@ extricate-nvim:
     {{ git }} clone --no-local teamtype teamtype-nvim-extracted
     cd teamtype-nvim-extracted
     {{ git-filter-repo }} \
+        --path Justfile \
+        --path REUSE.toml \
         --path-glob '*/nvim-plugin.yml' \
         --path-glob '*.lua' \
         --path .stylua.toml \
-        --path REUSE.toml \
         --path LICENSE.md \
         --path-regex "LICENSES/(AGPL|CC|Apache).*" \
         --subdirectory-filter nvim-plugin \
@@ -213,8 +214,9 @@ extricate-vscode:
     {{ git }} clone --no-local teamtype teamtype-vscode
     cd teamtype-vscode
     {{ git-filter-repo }} \
-        --path-glob '*/vscode-plugin.yml' \
+        --path Justfile \
         --path REUSE.toml \
+        --path-glob '*/vscode-plugin.yml' \
         --path-regex "LICENSES/(AGPL|CC|OFL).*" \
         --subdirectory-filter vscode-plugin \
         --message-callback '
