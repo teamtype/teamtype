@@ -4,18 +4,15 @@
 
 cargo := require('cargo')
 cargo-deny := require('cargo-deny')
-eslint := require('eslint')
 git := require('git')
 git-cliff := require('git-cliff')
+git-filter-repo := require('git-filter-repo')
 gh := require('gh')
 jq := require('jq')
 just := just_executable()
-luacheck := require('luacheck')
 nix := require('nix')
 nvim := require('nvim')
-prettier := require('prettier')
 reuse := require('reuse')
-stylua := require('stylua')
 typos := require('typos')
 
 # By default Just will re-use the user's $SHELL. In order to make use of script
@@ -86,12 +83,7 @@ build-test *ARGS:
 
 [group('format')]
 [parallel]
-format: format-lua format-nix format-rust format-typescript
-
-[group('format')]
-[working-directory("nvim-plugin")]
-format-lua:
-    {{ stylua }} --respect-ignores .
+format: format-nix format-rust
 
 [group('format')]
 format-nix:
@@ -101,44 +93,21 @@ format-nix:
 format-rust:
     {{ cargo }} +nightly fmt
 
-[group('format')]
-format-typescript:
-    {{ prettier }} --write **.ts
+[group('lint')]
+[parallel]
+lint: lint-format lint-license lint-manifests lint-rust
 
 [group('lint')]
 [parallel]
-lint: lint-format lint-license lint-lua lint-manifests lint-rust lint-typescript
-
-[group('lint')]
-[parallel]
-lint-format: lint-format-lua lint-format-rust lint-format-typescript
-
-[group('lint')]
-[working-directory("nvim-plugin")]
-lint-format-lua:
-    {{ stylua }} --respect-ignores --check .
+lint-format: lint-format-rust
 
 [group('lint')]
 lint-format-rust:
     {{ cargo }} +nightly fmt --check
 
 [group('lint')]
-lint-format-typescript:
-    {{ prettier }} --check **.ts
-
-[group('lint')]
-[working-directory("vscode-plugin")]
-lint-typescript:
-    {{ eslint }} --max-warnings 0 src/
-
-[group('lint')]
 lint-license:
     {{ reuse }} lint
-
-[group('lint')]
-[working-directory("nvim-plugin")]
-lint-lua:
-    {{ luacheck }} .
 
 [group('lint')]
 lint-manifests:
@@ -165,6 +134,94 @@ fuzz:
 # Verify all the things: check, lint, test, and fuzz.
 [parallel]
 perfect: check lint test fuzz
+
+[group('oneshot')]
+extricate-plugins: extricate-nvim extricate-vscode
+
+[group('oneshot')]
+extricate-nvim:
+    cd ..
+    rm -rf teamtype-nvim-extracted
+    {{ git }} clone --no-local teamtype teamtype-nvim-extracted
+    cd teamtype-nvim-extracted
+    {{ git-filter-repo }} \
+        --path Justfile \
+        --path REUSE.toml \
+        --path-glob '*/nvim-plugin.yml' \
+        --path-glob '*.lua' \
+        --path .stylua.toml \
+        --path LICENSE.md \
+        --path-regex "LICENSES/(AGPL|CC|Apache).*" \
+        --subdirectory-filter nvim-plugin \
+        --subdirectory-filter vim-plugin \
+        --message-callback '
+    message = re.sub(b"^n?vim:\\s*", b"", message)
+    message = re.sub(b"\\(n?vim.*\\)!:?\\s*", b"!: ", message)
+    return re.sub(b"\\(n?vim.*\\):?\\s*", b": ", message)
+    ' --blob-callback '
+    blob.data = blob.data.replace(b"teamtype/nvim-plugin", b"teamtype-nvim")
+    if b"jobs:" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        to_drop = set()
+        for i, line in enumerate(lines):
+            if re.search(rb" - '"'"'.*/", line):
+                to_drop.add(i)
+                if i > 0:
+                    to_drop.add(i - 1)
+            elif re.search(rb"nvim-plugin", line):
+                to_drop.add(i)
+        blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
+    elif b"[[annotations]]" in blob.data:
+        blob.data = b"version = 1"
+    '
+
+[group('oneshot')]
+extricate-vscode:
+    cd ..
+    rm -rf teamtype-vscode
+    {{ git }} clone --no-local teamtype teamtype-vscode
+    cd teamtype-vscode
+    {{ git-filter-repo }} \
+        --path Justfile \
+        --path REUSE.toml \
+        --path-glob '*/vscode-plugin.yml' \
+        --path-regex "LICENSES/(AGPL|CC|OFL).*" \
+        --subdirectory-filter vscode-plugin \
+        --message-callback '
+    message = re.sub(b"^vscode:\\s*", b"", message)
+    return re.sub(b"\\(vscode.*\\):?\\s*", b": ", message)
+    ' --blob-callback '
+    if b"jobs:" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        to_drop = set()
+        for i, line in enumerate(lines):
+            if re.search(rb"vscode-plugin", line):
+                to_drop.add(i)
+                if i > 0:
+                    to_drop.add(i - 1)
+        blob.data = b"".join(line for i, line in enumerate(lines) if i not in to_drop)
+    elif b"[[annotations]]" in blob.data:
+        lines = blob.data.splitlines(keepends=True)
+        for i, line in enumerate(lines):
+            if re.search(rb"^path", line):
+                lines[i] = re.sub(b"\\[.*\\]", b"[\"package-lock.json\"]", line)
+        blob.data = b"".join(lines)
+    '
+
+[group('oneshot')]
+extricate-plugin-issues:
+    {{ gh }} issue list --state all --label nvim --json number --jq '.[].number' |
+        xargs -i{} echo {{ gh }} issue transfer {} teamtype/teamtype-nvim
+    {{ gh }} issue list --state all --label vscode --json number --jq '.[].number' |
+        xargs -i{} echo {{ gh }} issue transfer {} teamtype/teamtype-vscode
+
+[group('oneshot')]
+extricate-cleanup:
+    sed -i -e '/oneshot/,/^$/d' Justfile
+    sed -i -e '/git-filter-repo/d' Justfile
+    rm .github/workflows/vscode-plugin.yml
+    rm .github/workflows/nvim-plugin.yml
+    rm .github/workflows/deploy-nvim-plugin.yml
 
 # This task will run Neovim with factory settings but wired to the development version of the client from this repository.
 # This is especially useful for manual testing and can be used from anywhere by invoking the Justfile externally,
