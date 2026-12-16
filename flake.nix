@@ -45,11 +45,9 @@
             github-cli
             jq
             just
-            luaPackages.luacheck
             prettier
             reuse
             rustup
-            stylua
             typos
             pkgsForEslint.eslint # TODO: Remove pkgsForEslint once we upgrade to eslint 10.
           ];

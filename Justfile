@@ -11,12 +11,10 @@ git-filter-repo := require('git-filter-repo')
 gh := require('gh')
 jq := require('jq')
 just := just_executable()
-luacheck := require('luacheck')
 nix := require('nix')
 nvim := require('nvim')
 prettier := require('prettier')
 reuse := require('reuse')
-stylua := require('stylua')
 typos := require('typos')
 
 # By default Just will re-use the user's $SHELL. In order to make use of script
@@ -87,12 +85,7 @@ build-test *ARGS:
 
 [group('format')]
 [parallel]
-format: format-lua format-nix format-rust format-typescript
-
-[group('format')]
-[working-directory("nvim-plugin")]
-format-lua:
-    {{ stylua }} --respect-ignores .
+format: format-nix format-rust format-typescript
 
 [group('format')]
 format-nix:
@@ -108,16 +101,11 @@ format-typescript:
 
 [group('lint')]
 [parallel]
-lint: lint-format lint-license lint-lua lint-manifests lint-rust lint-typescript
+lint: lint-format lint-license lint-manifests lint-rust lint-typescript
 
 [group('lint')]
 [parallel]
-lint-format: lint-format-lua lint-format-rust lint-format-typescript
-
-[group('lint')]
-[working-directory("nvim-plugin")]
-lint-format-lua:
-    {{ stylua }} --respect-ignores --check .
+lint-format: lint-format-rust lint-format-typescript
 
 [group('lint')]
 lint-format-rust:
@@ -135,11 +123,6 @@ lint-typescript:
 [group('lint')]
 lint-license:
     {{ reuse }} lint
-
-[group('lint')]
-[working-directory("nvim-plugin")]
-lint-lua:
-    {{ luacheck }} .
 
 [group('lint')]
 lint-manifests:
