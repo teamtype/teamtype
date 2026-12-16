@@ -4,7 +4,6 @@
 
 cargo := require('cargo')
 cargo-deny := require('cargo-deny')
-eslint := require('eslint')
 git := require('git')
 git-cliff := require('git-cliff')
 git-filter-repo := require('git-filter-repo')
@@ -13,7 +12,6 @@ jq := require('jq')
 just := just_executable()
 nix := require('nix')
 nvim := require('nvim')
-prettier := require('prettier')
 reuse := require('reuse')
 typos := require('typos')
 
@@ -85,7 +83,7 @@ build-test *ARGS:
 
 [group('format')]
 [parallel]
-format: format-nix format-rust format-typescript
+format: format-nix format-rust
 
 [group('format')]
 format-nix:
@@ -95,30 +93,17 @@ format-nix:
 format-rust:
     {{ cargo }} +nightly fmt
 
-[group('format')]
-format-typescript:
-    {{ prettier }} --write **.ts
+[group('lint')]
+[parallel]
+lint: lint-format lint-license lint-manifests lint-rust
 
 [group('lint')]
 [parallel]
-lint: lint-format lint-license lint-manifests lint-rust lint-typescript
-
-[group('lint')]
-[parallel]
-lint-format: lint-format-rust lint-format-typescript
+lint-format: lint-format-rust
 
 [group('lint')]
 lint-format-rust:
     {{ cargo }} +nightly fmt --check
-
-[group('lint')]
-lint-format-typescript:
-    {{ prettier }} --check **.ts
-
-[group('lint')]
-[working-directory("vscode-plugin")]
-lint-typescript:
-    {{ eslint }} --max-warnings 0 src/
 
 [group('lint')]
 lint-license:
