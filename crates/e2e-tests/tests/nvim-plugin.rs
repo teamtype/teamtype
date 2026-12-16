@@ -14,7 +14,7 @@ use teamtype::{
         EditorProtocolMessageFromEditor, EditorProtocolMessageToEditor, IncomingMessage,
         OutgoingMessage,
     },
-    types::{EditorTextDelta, EditorTextOp, factories::*},
+    types::{EditorTextDelta, EditorTextOp, Position, Range, factories::*},
 };
 use tokio::time::{Duration, timeout};
 
@@ -36,6 +36,42 @@ async fn nvim_sends_something_to_listener() {
     })
     .await
     .expect("sends_something test timed out");
+}
+
+#[tokio::test]
+#[serial]
+async fn nvim_displays_remote_cursor_after_multibyte_character_at_eol() {
+    init_logging();
+    let (nvim, test_file, mut listener, _project_dir) =
+        Neovim::new_teamtype_enabled("ä").await;
+    listener.acknowledge_open().await;
+
+    let editor_message = EditorProtocolMessageToEditor::Cursor {
+        userid: "peer".to_string(),
+        name: Some("Peer".to_string()),
+        uri: format!("file://{}", test_file.display()),
+        ranges: vec![Range {
+            start: Position {
+                line: 0,
+                character: 1,
+            },
+            end: Position {
+                line: 0,
+                character: 1,
+            },
+        }],
+    };
+    let payload = OutgoingMessage::Notification(editor_message)
+        .to_jsonrpc()
+        .expect("Could not serialize remote cursor");
+    listener.send(&format!("{payload}\n")).await;
+
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    nvim.command(
+        "lua assert(#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().Teamtype, 0, -1, {}) > 0)",
+    )
+    .await
+    .expect("Remote cursor extmark was not created");
 }
 
 async fn assert_nvim_deltas_yield_content(

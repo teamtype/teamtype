@@ -101,7 +101,8 @@ function M.set_cursor(uri, user_id, name, ranges)
                     end_col = end_col + 1
                 elseif bytes_in_end_row > 0 then
                     -- This highlights the last character in the row.
-                    start_col = start_col - 1
+                    local line = vim.fn.getline(end_row + 1)
+                    start_col = vim.fn.byteidx(line, vim.fn.strchars(line) - 1)
                 end
             end
 
