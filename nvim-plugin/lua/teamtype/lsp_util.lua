@@ -15,7 +15,7 @@ local M = {}
 ---@param bufnr integer bufnr to get the lines from
 ---@param rows integer[] zero-indexed line numbers
 ---@return table<integer, string>|string a table mapping rows to lines
-local function get_lines(bufnr, rows)
+local function get_lines (bufnr, rows)
     rows = type(rows) == "table" and rows or { rows }
 
     local lines = {}
@@ -32,7 +32,7 @@ end
 ---@param bufnr integer
 ---@param row integer zero-indexed line number
 ---@return string the line at row in filename
-local function get_line(bufnr, row)
+local function get_line (bufnr, row)
     return get_lines(bufnr, { row })[row]
 end
 
@@ -41,7 +41,7 @@ end
 ---@param bufnr integer Buffer id
 ---@param offset_encoding string utf-8|utf-16|utf-32
 ---@see https://microsoft.github.io/language-server-protocol/specifications/specification-current/#textEdit
-function M.apply_text_edits(text_edits, bufnr, offset_encoding)
+function M.apply_text_edits (text_edits, bufnr, offset_encoding)
     vim.validate({
         text_edits = { text_edits, "t", false },
         bufnr = { bufnr, "number", false },
@@ -55,7 +55,7 @@ function M.apply_text_edits(text_edits, bufnr, offset_encoding)
 
     -- Fix reversed range and indexing each text_edits
     local index = 0
-    text_edits = vim.tbl_map(function(text_edit)
+    text_edits = vim.tbl_map(function (text_edit)
         index = index + 1
         text_edit._index = index
 
@@ -72,7 +72,7 @@ function M.apply_text_edits(text_edits, bufnr, offset_encoding)
     end, text_edits)
 
     -- Sort text_edits
-    table.sort(text_edits, function(a, b)
+    table.sort(text_edits, function (a, b)
         if a.range.start.line ~= b.range.start.line then
             return a.range.start.line > b.range.start.line
         end
@@ -126,8 +126,8 @@ function M.apply_text_edits(text_edits, bufnr, offset_encoding)
                 e.end_row = max - 1
                 e.end_col = last_line_len
                 disable_eol = true
-                -- "a" + 'eol' + replace((0,1), (1,0), "") => "a" + 'noeol'
-                -- "a" + 'eol' + replace((0,1), (1,0), "\n\n") => "a\n\n" + 'noeol' (I guess?)
+            -- "a" + 'eol' + replace((0,1), (1,0), "") => "a" + 'noeol'
+            -- "a" + 'eol' + replace((0,1), (1,0), "\n\n") => "a\n\n" + 'noeol' (I guess?)
             else
                 -- If the replacement is over the end of a line (i.e. e.end_col is out of bounds and the
                 -- replacement text ends with a newline We can likely assume that the replacement is assumed

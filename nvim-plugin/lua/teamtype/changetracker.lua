@@ -13,7 +13,7 @@ local M = {}
 local ignore_edits = false
 
 -- Get the "logical" buffer content, including the optional last newline.
-function M.get_all_lines_respecting_eol(buffer)
+function M.get_all_lines_respecting_eol (buffer)
     local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, true)
 
     -- If eol is on, that's like a virtual empty line after the current lines.
@@ -25,14 +25,14 @@ function M.get_all_lines_respecting_eol(buffer)
 end
 
 -- Checks whether an TextDocumentContentChangeEvent has no effect.
-local function is_empty(diff)
+local function is_empty (diff)
     return diff.text == ""
         and diff.range["start"].line == diff.range["end"].line
         and diff.range["start"].character == diff.range["end"].character
 end
 
 -- Convert an LSP TextDocumentContentChangeEvent to a Teamtype delta.
-local function lsp_diff_to_teamtype_delta(diff)
+local function lsp_diff_to_teamtype_delta (diff)
     return {
         {
             range = diff.range,
@@ -42,7 +42,7 @@ local function lsp_diff_to_teamtype_delta(diff)
 end
 
 -- Convert a Teamtype delta to a list of LSP `TextEdit`s.
-local function teamtype_delta_to_lsp_text_edits(delta)
+local function teamtype_delta_to_lsp_text_edits (delta)
     local text_edits = {}
     for _, replacement in ipairs(delta) do
         local text_edit = {
@@ -55,7 +55,7 @@ local function teamtype_delta_to_lsp_text_edits(delta)
 end
 
 -- Shrink first_line, last_line and new_last_line to only contain the lines that are actually different.
-local function shrink_to_modified_line_range(prev_lines, curr_lines, first_line, last_line, new_last_line)
+local function shrink_to_modified_line_range (prev_lines, curr_lines, first_line, last_line, new_last_line)
     while
         first_line < last_line
         and first_line < new_last_line
@@ -77,7 +77,7 @@ end
 
 -- Fix some aspects of the TextDocumentContentChangeEvent produced by vim.lsp.sync.compute_diff
 -- to make them more concise, or more logical. Often, this has something to do with the final newline.
-local function fix_diff(diff, prev_lines, curr_lines)
+local function fix_diff (diff, prev_lines, curr_lines)
     -- Note: line/character indices in diff are zero-based.
 
     -- Special case: If the entire content is deleted, undo the special treatment introduced in
@@ -168,14 +168,14 @@ end
 -- Subscribes the callback to changes for a given buffer id and reports with a delta.
 --
 -- The delta can be expected to be in the format as specified in the daemon-editor protocol.
-function M.track_changes(buffer, initial_lines, callback)
+function M.track_changes (buffer, initial_lines, callback)
     -- Used to remember the previous content of the buffer, so that we can
     -- calculate the difference between the previous and the current content.
     local prev_lines = initial_lines
 
     -- Computes a Teamtype delta containing the changes between curr_lines and prev_lines.
     -- If the delta is not empty, call the callback.
-    local function line_change(first_line, last_line, new_last_line)
+    local function line_change (first_line, last_line, new_last_line)
         -- TODO: optimize with a cache
         local curr_lines = M.get_all_lines_respecting_eol(buffer)
 
@@ -236,7 +236,7 @@ function M.track_changes(buffer, initial_lines, callback)
 
     -- Step 1: Register a callback to catch all future buffer changes.
     vim.api.nvim_buf_attach(buffer, false, {
-        on_lines = function(
+        on_lines = function (
             _the_literal_string_lines --[[@diagnostic disable-line]],
             _buffer_handle --[[@diagnostic disable-line]],
             _changedtick, --[[@diagnostic disable-line]]
@@ -260,7 +260,7 @@ function M.track_changes(buffer, initial_lines, callback)
     line_change(0, #prev_lines, #curr_lines)
 end
 
-function M.apply_delta(buffer, delta)
+function M.apply_delta (buffer, delta)
     local text_edits = teamtype_delta_to_lsp_text_edits(delta)
 
     ignore_edits = true

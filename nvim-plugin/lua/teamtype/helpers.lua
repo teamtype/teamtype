@@ -7,7 +7,7 @@
 local M = {}
 
 -- Recursively scan up directories. If we find a .teamtype directory on any level, return its parent, and nil otherwise.
-function M.find_directory(filename, marker)
+function M.find_directory (filename, marker)
     if vim.version().api_level < 12 then
         -- In Neovim 0.9, do it manually.
         local path = filename
@@ -15,12 +15,12 @@ function M.find_directory(filename, marker)
             if vim.fn.isdirectory(path .. "/" .. marker) == 1 then
                 return path
             end
-            local parentPath = vim.fn.fnamemodify(path, ":h")
-            if parentPath == path then
+            local parent_path = vim.fn.fnamemodify(path, ":h")
+            if parent_path == path then
                 -- We can't progress further like this.
                 return nil
             else
-                path = parentPath
+                path = parent_path
             end
         end
     else
@@ -30,7 +30,7 @@ function M.find_directory(filename, marker)
 end
 
 -- Convert LSP style ranges to Neovim style ranges
-function M.compute_edit_range(bufnr, range, offset_encoding)
+function M.compute_edit_range (bufnr, range, offset_encoding)
     local start_row, start_col, end_row, end_col
     -- _get_line_byte_from_position was removed in 0.13, while vim.range was added in 0.12.
     if vim.version().api_level < 14 then
