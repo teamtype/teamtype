@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use anyhow::Context;
 use anyhow::bail;
@@ -77,11 +78,19 @@ impl TryFrom<PathBuf> for AbsolutePath {
     }
 }
 
+impl FromStr for AbsolutePath {
+    type Err = anyhow::Error;
+
+    fn from_str(path: &str) -> Result<Self, Self::Err> {
+        PathBuf::from(path).try_into()
+    }
+}
+
 impl TryFrom<&str> for AbsolutePath {
     type Error = anyhow::Error;
 
     fn try_from(path: &str) -> Result<Self, Self::Error> {
-        Path::new(&path).to_path_buf().try_into()
+        path.parse()
     }
 }
 

@@ -32,7 +32,7 @@
         }:
         let
           runtimeDeps = with pkgs; [
-            libgit2
+            libgit2_2
           ];
           buildDeps = with pkgs; [
             pkg-config
