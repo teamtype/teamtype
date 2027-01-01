@@ -14,7 +14,7 @@ use clap_complete::Shell;
 use clap_complete::generate_to as generate_completions_to;
 use clap_mangen::generate_to as generate_manpages_to;
 use regex::Regex;
-use vergen_git2::{Emitter, Git2Builder};
+use vergen_gitcl::{Emitter, GitclBuilder};
 
 include!("src/cli/args.rs");
 
@@ -98,7 +98,7 @@ fn output_manpages(version: &'static str) -> Result<()> {
 fn derive_version_details() -> Result<&'static str> {
     if var("VERGEN_GIT_SHA").is_err() {
         (|| -> Result<()> {
-            let git2 = Git2Builder::all_git()?;
+            let git2 = GitclBuilder::all_git()?;
             Emitter::default().add_instructions(&git2)?.emit_and_set()?;
             Ok(())
         })()

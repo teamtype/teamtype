@@ -52,7 +52,7 @@ static_vcruntime = "3"
 version = "4"
 features = ["derive", "env"]
 
-[build-dependencies.vergen-git2]
+[build-dependencies.vergen-gitcl]
 version = "9"
 features = ["emit_and_set"]
 
@@ -90,7 +90,7 @@ version = "2"
 features = ["as_ref", "deref", "display"]
 
 [dependencies.git2]
-version = "0.21"
+version = "0.22"
 default-features = false
 
 [dependencies.inquire]
