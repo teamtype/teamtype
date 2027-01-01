@@ -11,6 +11,7 @@ multiple-versions = "allow"
 
 [advisories]
 ignore = [
+    "RUSTSEC-2026-0620", # vulnerability: curve25519-dalek (via magic-wormhole)
 ]
 
 # This is not an exhaustive list of licenses we could accept, it is just
